@@ -10,44 +10,65 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   changes:
     name: Build changes
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     outputs:
       code: ${{ steps.paths.outputs.code }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: paths
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: .github/scripts/changed-inputs.sh "$BASE_SHA" "$HEAD_SHA"
 
   build:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.code == 'true') }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && github.ref_type == 'branch' && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Check branch build inputs
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: .github/scripts/changed-inputs.sh "$BASE_SHA" "$GITHUB_SHA"
 
       - name: Set up Deno
+        if: steps.paths.outputs.code != 'false'
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
 
       - name: Install dependencies
+        if: steps.paths.outputs.code != 'false'
         run: deno install
 
       - name: Build
+        if: steps.paths.outputs.code != 'false'
         run: deno task build
 
       - name: Upload build artifact
+        if: steps.paths.outputs.code != 'false'
         uses: actions/upload-artifact@v4
         with:
           name: static

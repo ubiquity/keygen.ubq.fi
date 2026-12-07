@@ -3,16 +3,25 @@ name: Spell Check
 on:
   push:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   spellcheck:
     name: Check for spelling errors
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
           fetch-depth: ${{ github.ref_type == 'branch' && '0' || '1' }}
+          persist-credentials: false
 
       - name: Check spelling inputs
         if: github.ref_type == 'branch'
@@ -25,7 +34,9 @@ jobs:
         if: steps.paths.outputs.spellcheck != 'false'
         uses: actions/setup-node@v4
         with:
-          node-version: "20.10.0"
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: yarn.lock
 
       - name: Install dependencies
         if: steps.paths.outputs.spellcheck != 'false'
