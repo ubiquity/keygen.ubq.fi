@@ -20,18 +20,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ github.ref_type == 'branch' && '0' || '1' }}
           persist-credentials: false
 
-      - name: Check spelling inputs
-        if: github.ref_type == 'branch'
-        id: paths
-        env:
-          BASE_SHA: ${{ github.event.before }}
-        run: .github/scripts/changed-inputs.sh "$BASE_SHA" "$GITHUB_SHA"
-
       - name: Set up Node.js
-        if: steps.paths.outputs.spellcheck != 'false'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -39,9 +30,7 @@ jobs:
           cache-dependency-path: yarn.lock
 
       - name: Install dependencies
-        if: steps.paths.outputs.spellcheck != 'false'
         run: yarn install --frozen-lockfile
 
       - name: Run cspell
-        if: steps.paths.outputs.spellcheck != 'false'
         run: yarn format:cspell

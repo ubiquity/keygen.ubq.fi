@@ -4,7 +4,6 @@ set -euo pipefail
 base=$1
 head=$2
 code=false
-spellcheck=false
 
 if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
   # If there is more than one merge base, verify everything.
@@ -19,24 +18,13 @@ trap 'rm -f "$paths"' EXIT
 if [[ -z $base || $base == *$'\n'* ]] ||
   ! git diff --name-only --no-renames -z "$base" "$head" -- > "$paths"; then
   code=true
-  spellcheck=true
 else
-  # Confirm the CSS exclusion still exists before skipping spelling work.
-  css_ignored=false
-  if jq -e '.ignorePaths | index("**/*.css") != null' .cspell.json >/dev/null 2>&1; then
-    css_ignored=true
-  fi
-
   while IFS= read -r -d '' path; do
     case "$path" in
       README.md|ci-optimization-report.md|.github/pull_request_template.md|docs/*.md) ;;
-      *) code=true ;;
+      *) code=true; break ;;
     esac
-
-    if [[ $path != *.css || $css_ignored == false ]]; then
-      spellcheck=true
-    fi
   done < "$paths"
 fi
 
-printf 'code=%s\nspellcheck=%s\n' "$code" "$spellcheck" >> "$GITHUB_OUTPUT"
+printf 'code=%s\n' "$code" >> "$GITHUB_OUTPUT"
