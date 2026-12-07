@@ -7,7 +7,6 @@ on:
       - README.md
       - ci-optimization-report.md
       - .github/pull_request_template.md
-      - "docs/**/*.md"
   workflow_dispatch:
 
 concurrency:

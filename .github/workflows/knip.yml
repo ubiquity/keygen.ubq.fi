@@ -30,7 +30,7 @@ jobs:
 
   run-knip:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
