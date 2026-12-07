@@ -3,10 +3,42 @@ name: Conventional Commits
 on:
   push:
 
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   conventional-commits:
     name: Conventional Commits
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: ubiquity/action-conventional-commits@master
+      - name: Check the latest pushed commit message
+        run: |
+          node <<'EOF'
+          const { readFileSync } = require('node:fs');
+          const { commits } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          if (!Array.isArray(commits) || commits.length === 0) {
+            console.log('No commits to check.');
+            process.exit(0);
+          }
+
+          // Same validation as ubiquity/action-conventional-commits at b35d0804a7c274a295a55ae4c388429d1f1a7fce.
+          const message = commits.at(-1).message;
+          const exceptions = ['Merge ', 'Revert ', 'Update ', 'Initial commit'];
+          const types = [
+            'feat', 'fix', 'docs', 'style', 'refactor', 'test', 'build',
+            'perf', 'ci', 'chore', 'revert', 'merge', 'update', 'wip',
+          ];
+          const type = message.split(':', 1)[0].toLowerCase()
+            .replace(/\(\S*?\)/, '').replace(/[^a-z]/g, '');
+
+          if (exceptions.some((prefix) => message.startsWith(prefix)) || types.includes(type)) {
+            console.log('The latest commit follows the Conventional Commits policy.');
+          } else {
+            console.error('::error::The latest commit does not follow the Conventional Commits policy.');
+            process.exitCode = 1;
+          }
+          EOF

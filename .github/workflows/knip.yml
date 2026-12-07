@@ -3,23 +3,56 @@ name: Knip
 on:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  run-knip:
+  changes:
+    name: Knip changes
     runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/changed-inputs.sh "$BASE_SHA" "$HEAD_SHA"
+
+  run-knip:
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20.10.0
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: yarn.lock
 
       - name: Install toolchain
         run: yarn install
 
       - name: Store PR number
-        run: echo ${{ github.event.number }} > pr-number.txt
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+        run: printf '%s\n' "$PR_NUMBER" > pr-number.txt
 
       - name: Run Knip
         run: yarn knip || yarn -s knip --reporter json > knip-results.json
