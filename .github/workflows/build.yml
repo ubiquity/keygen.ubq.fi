@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: [development]
+    tags: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -9,7 +11,25 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Build changes
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/changed-inputs.sh "$BASE_SHA" "$HEAD_SHA"
+
   build:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-22.04
 
     steps:

@@ -3,6 +3,11 @@ name: Cloudflare Deploy
 on:
   push:
     branches: [development]
+    paths-ignore:
+      - README.md
+      - ci-optimization-report.md
+      - .github/pull_request_template.md
+      - "docs/**/*.md"
   workflow_dispatch:
 
 jobs:

@@ -5,7 +5,7 @@ Baseline is `4d6c4f1` on `development`. I read the README, the pull request temp
 ## Restart checklist
 
 - [x] Inventory the workflows and collect public job timings.
-- [ ] Implement path gates and preserve pull request results.
+- [x] Implement path gates and preserve pull request results.
 - [ ] Reduce duplicate runs and setup time, then add job timeouts.
 - [ ] Validate workflows and verify the change scenarios and local commands.
 - [ ] Complete the savings estimate and owner handoff.
